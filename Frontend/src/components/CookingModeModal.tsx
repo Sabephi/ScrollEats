@@ -18,6 +18,10 @@ interface CookingModeModalProps {
   onClose: () => void;
   recipeId?: number;
   recipeTitle: string;
+  recipeImage?: string;
+  prepTime?: number;
+  calories?: number;
+  category?: string;
   steps: CookingStep[];
   ingredients: CookingIngredient[];
 }
@@ -27,6 +31,10 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   onClose,
   recipeId,
   recipeTitle,
+  recipeImage,
+  prepTime,
+  calories,
+  category,
   steps,
   ingredients
 }) => {
@@ -35,7 +43,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   
   const [timeLeft, setTimeLeft] = useState(300);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-
+  
   const [isEditingTime, setIsEditingTime] = useState(false);
   const [editTimeValue, setEditTimeValue] = useState("");
 
@@ -63,6 +71,10 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
             {
               id: recipeId ?? Date.now(),
               title: recipeTitle,
+              image: recipeImage || '',
+              prep_time: prepTime || 0,
+              calories: calories || 0,
+              category: category || '',
               cookedAt: new Date().toISOString(),
             },
             ...(Array.isArray(existing) ? existing : []),
@@ -73,7 +85,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
         }
       }
     }
-  }, [isOpen, currentStepIndex, steps.length, recipeId, recipeTitle]);
+  }, [isOpen, currentStepIndex, steps.length, recipeId, recipeTitle, recipeImage, prepTime, calories, category]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -126,7 +138,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   const handleTimeSubmit = () => {
     let newSeconds = 0;
     const value = editTimeValue.trim();
-
+    
     if (value.includes(':')) {
       const [m, s] = value.split(':');
       newSeconds = (parseInt(m) || 0) * 60 + (parseInt(s) || 0);
@@ -145,7 +157,6 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           <X size={20} />
         </button>
 
-        {/* Sekcja postępu (Progress Bar) */}
         <div className="cooking-progress-container">
           <div className="cooking-steps-labels">
             {steps.map((step, idx) => {
@@ -171,15 +182,12 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           </div>
         </div>
 
-        {/* Główna treść modalu */}
         <div className="cooking-main-body">
-          {/* Lewa kolumna: Opis kroku */}
           <div className="cooking-instructions">
             <h2>{currentStep.title}</h2>
             <p>{currentStep.description}</p>
           </div>
 
-          {/* Prawa kolumna: Składniki z nowym formatowaniem (max-height) */}
           <div className="cooking-ingredients-box">
             <div className="ingredients-header">
               <h3>Potrzebne składniki</h3>
@@ -205,7 +213,6 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           </div>
         </div>
 
-        {/* Stopka: Nawigacja i Stoper */}
         <div className="cooking-footer">
           <button className="btn-nav btn-prev" onClick={handlePrev} disabled={isFirstStep}>
             <ArrowLeft size={18} /> Poprzedni krok
@@ -214,8 +221,6 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           <div className="cooking-timer">
             <div className="timer-display">
               <Clock size={16} /> TIMER
-              
-              {/* Obsługa wpisywania czasu z klawiatury */}
               {isEditingTime ? (
                 <input 
                   type="text"

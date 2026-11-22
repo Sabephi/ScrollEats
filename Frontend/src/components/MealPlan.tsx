@@ -260,55 +260,52 @@ export const MealPlan: React.FC = () => {
   };
 
   return (
-    <div className="planner-page" style={{ position: 'relative', overflow: 'hidden' }}>
-      
-      <div style={{
-        filter: isLoggedIn ? 'none' : 'blur(4px)',
-        pointerEvents: isLoggedIn ? 'auto' : 'none',
-        transition: 'filter 0.3s ease, opacity 0.3s ease',
-        width: '100%'
-      }}>
+    <div className="planner-page">
+      <div className={`planner-content-wrapper ${!isLoggedIn ? 'blurred' : ''}`}>
         <header className="planner-header">
           <div className="planner-title-section">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <div className="planner-title-row">
               <h1>Weekly Plan</h1>
-              <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.05)', borderRadius: '8px', padding: '4px' }}>
+              <div className="week-nav-controls">
                 <button 
+                  className="btn-week-nav"
                   onClick={handlePrevWeek} 
                   disabled={!canGoPrev} 
                   title="Poprzedni tydzień (maks. 1 miesiąc)" 
-                  style={{ background: 'transparent', border: 'none', color: canGoPrev ? 'white' : '#4b5563', cursor: canGoPrev ? 'pointer' : 'not-allowed', padding: '4px 8px', display: 'flex', alignItems: 'center' }}
                 >
                   <ChevronLeft size={16} /> Tydzień w tył
                 </button>
                 
-                <button onClick={handleResetToCurrentWeek} title="Dzisiaj / Aktualny tydzień" style={{ background: 'rgba(16,185,129,0.2)', border: 'none', color: '#10b981', cursor: 'pointer', padding: '4px 10px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>
+                <button 
+                  className="btn-current-week"
+                  onClick={handleResetToCurrentWeek} 
+                  title="Dzisiaj / Aktualny tydzień"
+                >
                   Aktualny tydzień
                 </button>
                 
                 <button 
+                  className="btn-week-nav"
                   onClick={handleNextWeek} 
                   disabled={!canGoNext} 
                   title="Następny tydzień (maks. 1 miesiąc)" 
-                  style={{ background: 'transparent', border: 'none', color: canGoNext ? 'white' : '#4b5563', cursor: canGoNext ? 'pointer' : 'not-allowed', padding: '4px 8px', display: 'flex', alignItems: 'center' }}
                 >
                   Tydzień w przód <ChevronRight size={16} />
                 </button>
               </div>
             </div>
             
-            <div className="planner-dates" style={{ flexWrap: 'wrap', gap: '8px' }}>
-              <CalendarIcon size={14} style={{ marginRight: '4px' }} />
+            <div className="planner-dates">
+              <CalendarIcon size={14} className="calendar-icon" />
               {startDateStr} - {endDateStr}, {yearStr} <span className="badge-active-week">ACTIVE WEEK</span>
               <button className="btn-set-goals" onClick={() => { setEditGoalForm(goals); setIsGoalsModalOpen(true); }}>
                 Ustaw Cele
               </button>
 
               <button 
-                className="btn-set-goals" 
+                className="btn-set-goals btn-with-icon" 
                 onClick={handleCopyWeek}
                 title="Skopiuj posiłki z całego tego tygodnia"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 {isCopiedFeedback ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
                 {isCopiedFeedback ? 'Skopiowano!' : 'Kopiuj tydzień'}
@@ -316,16 +313,9 @@ export const MealPlan: React.FC = () => {
 
               {copiedWeek && (
                 <button 
-                  className="btn-set-goals" 
+                  className="btn-set-goals btn-with-icon btn-paste-week" 
                   onClick={handlePasteWeek}
                   title={`Wklej plan z tygodnia: ${copiedWeek.label}`}
-                  style={{ 
-                    display: 'inline-flex', 
-                    alignItems: 'center', 
-                    gap: '6px',
-                    borderColor: '#10b981',
-                    color: '#10b981'
-                  }}
                 >
                   <ClipboardPaste size={14} />
                   {`Wklej tydzień (${copiedWeek.label})`}
@@ -422,50 +412,15 @@ export const MealPlan: React.FC = () => {
       </div>
 
       {!isLoggedIn && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10,
-          background: 'rgba(14, 18, 16, 0.5)',
-          backdropFilter: 'blur(2px)'
-        }}>
-          <div style={{
-            background: '#141916',
-            border: '1px solid #2d3732',
-            padding: '36px 48px',
-            borderRadius: '16px',
-            textAlign: 'center',
-            boxShadow: '0 15px 35px rgba(0,0,0,0.6)',
-            maxWidth: '450px',
-            width: '90%'
-          }}>
-            <h2 style={{ color: '#fff', fontSize: '24px', marginBottom: '12px', fontWeight: 600 }}>
-              Dostęp zablokowany
-            </h2>
-            <p style={{ color: '#9ca3af', fontSize: '14px', marginBottom: '24px', lineHeight: '1.6' }}>
+        <div className="planner-locked-overlay">
+          <div className="planner-locked-card">
+            <h2>Dostęp zablokowany</h2>
+            <p>
               Musisz być zalogowany, aby tworzyć i przeglądać swój własny plan posiłków.
             </p>
             <button 
               className="btn-login-prompt" 
               onClick={() => navigate('/auth')}
-              style={{
-                background: '#10b981',
-                color: '#000',
-                border: 'none',
-                borderRadius: '10px',
-                padding: '12px 28px',
-                fontWeight: '600',
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'opacity 0.2s'
-              }}
             >
               Zaloguj się
             </button>
@@ -505,7 +460,7 @@ export const MealPlan: React.FC = () => {
 
       {nameModalInfo && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '350px' }}>
+          <div className="modal-content small">
             <h2>Zmień nazwę posiłku</h2>
             <form onSubmit={handleSaveMealName}>
               <div className="form-group">
@@ -525,17 +480,16 @@ export const MealPlan: React.FC = () => {
         <div className="modal-overlay">
           <div className="modal-content large">
             <h2>Wybierz z ulubionych</h2>
-            <p style={{ color: '#9ca3af', marginBottom: '10px' }}>Wybierz przepis, aby dodać go do planu.</p>
+            <p className="modal-subtitle">Wybierz przepis, aby dodać go do planu.</p>
             
             {favorites.length === 0 ? (
-              <p style={{ textAlign: 'center', padding: '30px' }}>Nie masz jeszcze polubionych przepisów.</p>
+              <p className="modal-empty-msg">Nie masz jeszcze polubionych przepisów.</p>
             ) : (
               <div className="recipe-select-grid">
                 {favorites.map(recipe => (
                   <div 
                     key={recipe.id} 
-                    className="meal-card filled" 
-                    style={{ aspectRatio: '1/1', cursor: 'pointer' }}
+                    className="meal-card filled select-recipe-card" 
                     onClick={() => handleSelectRecipe(recipe)}
                   >
                     <div className="filled-image-wrapper">

@@ -15,7 +15,8 @@ import {
   EyeOff,
   Folder,
   ArrowLeft,
-  Flame
+  Flame,
+  RotateCcw
 } from 'lucide-react';
 import { fetchFavorites, toggleFavorite, fetchRecipes, type Recipe } from '../api';
 import defaultAvatar from '../assets/default_avatar.jpg';
@@ -45,6 +46,16 @@ interface CustomCollection {
   recipes: Recipe[];
 }
 
+interface CookedHistoryItem {
+  id: number;
+  title: string;
+  image?: string;
+  prep_time?: number;
+  calories?: number;
+  category?: string;
+  cookedAt: string;
+}
+
 export const UserProfile: React.FC = () => {
   const { username } = useParams<{ username?: string }>();
   const navigate = useNavigate();
@@ -59,7 +70,8 @@ export const UserProfile: React.FC = () => {
   const [showAllFavorites, setShowAllFavorites] = useState(false);
   
   const [myRecipes, setMyRecipes] = useState<Recipe[]>([]);
-  const [cookedCount, setCookedCount] = useState<number>(0);
+  const [allRecipesCache, setAllRecipesCache] = useState<Recipe[]>([]);
+  const [cookedHistory, setCookedHistory] = useState<CookedHistoryItem[]>([]);
   
   const [isEditing, setIsEditing] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -158,12 +170,12 @@ export const UserProfile: React.FC = () => {
           const savedCooked = localStorage.getItem(`cooked_history_${data.username}`);
           if (savedCooked) {
             const parsedCooked = JSON.parse(savedCooked);
-            setCookedCount(Array.isArray(parsedCooked) ? parsedCooked.length : 0);
+            setCookedHistory(Array.isArray(parsedCooked) ? parsedCooked : []);
           } else {
-            setCookedCount(0);
+            setCookedHistory([]);
           }
         } catch {
-          setCookedCount(0);
+          setCookedHistory([]);
         }
 
         const savedCollections = localStorage.getItem(`mock_collections_${data.username}`);
@@ -186,6 +198,7 @@ export const UserProfile: React.FC = () => {
         try {
           const allRecipesData = await fetchRecipes(1);
           const recipesArray = Array.isArray(allRecipesData) ? allRecipesData : (allRecipesData.results || []);
+          setAllRecipesCache(recipesArray);
           const userRecipes = recipesArray.filter(
             (recipe: any) => recipe.author_username?.toLowerCase() === data.username.toLowerCase()
           );
@@ -351,11 +364,15 @@ export const UserProfile: React.FC = () => {
 
   const activeCollectionObj = collections.find(c => c.id === activeCollectionId);
 
-  const displayedFavorites = showAllFavorites ? favoriteRecipes : favoriteRecipes.slice(0, 5);
-  const hasMoreFavorites = favoriteRecipes.length > 5 && !showAllFavorites;
+  const hasMoreFavorites = favoriteRecipes.length > 6 && !showAllFavorites;
+  const displayedFavorites = showAllFavorites
+    ? favoriteRecipes
+    : hasMoreFavorites
+    ? favoriteRecipes.slice(0, 5)
+    : favoriteRecipes.slice(0, 6);
 
-  if (loading) return <div style={{ color: 'white', padding: '3rem', textAlign: 'center' }}>Wczytywanie profilu...</div>;
-  if (error) return <div style={{ color: '#ef4444', padding: '3rem', textAlign: 'center' }}>{error}</div>;
+  if (loading) return <div className="profile-status-msg">Wczytywanie profilu...</div>;
+  if (error) return <div className="profile-status-msg error">{error}</div>;
   if (!profile) return null;
 
   const displayName = profile.first_name || profile.last_name 
@@ -369,6 +386,96 @@ export const UserProfile: React.FC = () => {
       ? profile.avatar
       : `http://127.0.0.1:8000${profile.avatar.startsWith('/') ? '' : '/'}${profile.avatar}`
     : defaultAvatar;
+
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const diffToMonday = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+
+  const thisWeekStart = new Date(now.getFullYear(), now.getMonth(), diffToMonday, 0, 0, 0, 0);
+  const thisWeekEnd = new Date(thisWeekStart);
+  thisWeekEnd.setDate(thisWeekStart.getDate() + 6);
+  thisWeekEnd.setHours(23, 59, 59, 999);
+
+  const lastWeekStart = new Date(thisWeekStart);
+  lastWeekStart.setDate(thisWeekStart.getDate() - 7);
+  const lastWeekEnd = new Date(thisWeekStart.getTime() - 1);
+
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+
+  const formatRangeLabel = (start: Date, end: Date) => {
+    const s = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
+    const e = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
+    return `${s} - ${e}`;
+  };
+
+  const formatCookedTimestamp = (isoDate: string) => {
+    const d = new Date(isoDate);
+    if (isNaN(d.getTime())) return 'Recently';
+
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterdayStart = new Date(todayStart);
+    yesterdayStart.setDate(todayStart.getDate() - 1);
+
+    const timeStr = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+    if (d >= todayStart) return `Today, ${timeStr}`;
+    if (d >= yesterdayStart && d < todayStart) return `Yesterday, ${timeStr}`;
+    if (d >= thisWeekStart) {
+      const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+      return `${weekday}, ${timeStr}`;
+    }
+    const fullDate = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return `${fullDate} • ${timeStr}`;
+  };
+
+  const cookedCountsMap = cookedHistory.reduce<Record<string, number>>((acc, item) => {
+    const key = String(item.id || item.title);
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+
+  const enrichHistoryItem = (item: CookedHistoryItem) => {
+    const matched =
+      favoriteRecipes.find((r) => r.id === item.id || r.title === item.title) ||
+      myRecipes.find((r) => r.id === item.id || r.title === item.title) ||
+      allRecipesCache.find((r) => r.id === item.id || r.title === item.title);
+
+    return {
+      ...item,
+      image: item.image || matched?.get_image || matched?.image_url || fallbackImage,
+      prep_time: item.prep_time || matched?.prep_time || 0,
+      calories: item.calories || matched?.calories || 0,
+      category: item.category || matched?.category || '',
+      totalCount: cookedCountsMap[String(item.id || item.title)] || 1,
+    };
+  };
+
+  const sortedHistory = [...cookedHistory].sort(
+    (a, b) => new Date(b.cookedAt).getTime() - new Date(a.cookedAt).getTime()
+  );
+
+  const thisWeekItems = sortedHistory
+    .filter((item) => {
+      const d = new Date(item.cookedAt);
+      return d >= thisWeekStart && d <= thisWeekEnd;
+    })
+    .map(enrichHistoryItem);
+
+  const lastWeekItems = sortedHistory
+    .filter((item) => {
+      const d = new Date(item.cookedAt);
+      return d >= lastWeekStart && d <= lastWeekEnd;
+    })
+    .map(enrichHistoryItem);
+
+  const earlierThisMonthItems = sortedHistory
+    .filter((item) => {
+      const d = new Date(item.cookedAt);
+      return d >= monthStart && d < lastWeekStart;
+    })
+    .map(enrichHistoryItem);
+
+  const earlierMonthEnd = new Date(lastWeekStart.getTime() - 1);
 
   return (
     <div className="profile-page">
@@ -436,7 +543,7 @@ export const UserProfile: React.FC = () => {
           <div className="stat-card">
             <span className="stat-label">COOKED</span>
             <div className="stat-value-row">
-              <span className="stat-number">{cookedCount}</span>
+              <span className="stat-number">{cookedHistory.length}</span>
               <Flame size={20} className="stat-icon-green" />
             </div>
           </div>
@@ -480,18 +587,12 @@ export const UserProfile: React.FC = () => {
 
       {activeTab === 'favorites' && (isOwnProfile || profile.is_favorites_public) && (
         <section className="profile-section">
-          <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="section-header">
             <h2>Favorite Recipes</h2>
             {isOwnProfile && (
               <button 
                 onClick={() => toggleSectionPrivacy('is_favorites_public')}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '6px',
-                  background: profile.is_favorites_public ? '#10b98120' : '#ef444420',
-                  color: profile.is_favorites_public ? '#10b981' : '#ef4444',
-                  border: `1px solid ${profile.is_favorites_public ? '#10b98150' : '#ef444450'}`,
-                  padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem'
-                }}
+                className={`btn-privacy ${profile.is_favorites_public ? 'public' : 'private'}`}
               >
                 {profile.is_favorites_public ? <Eye size={16} /> : <EyeOff size={16} />}
                 {profile.is_favorites_public ? 'Public for others' : 'Hidden for others'}
@@ -500,17 +601,17 @@ export const UserProfile: React.FC = () => {
           </div>
           
           {loadingFavorites ? (
-            <p style={{ color: '#9ca3af', textAlign: 'center', padding: '2rem 0' }}>Wczytywanie ulubionych...</p>
+            <p className="profile-loading-text">Wczytywanie ulubionych...</p>
           ) : favoriteRecipes.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '4rem 0', color: '#6b7280' }}>
-              <Heart size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
+            <div className="profile-empty-state">
+              <Heart size={48} className="profile-empty-icon" />
               <h3>Brak ulubionych</h3>
-              <p style={{ marginTop: '0.5rem' }}>Nie ma jeszcze polubionych przepisów.</p>
+              <p>Nie ma jeszcze polubionych przepisów.</p>
             </div>
           ) : (
-            <div className="recent-saves-grid">
+            <div className="recent-saves-grid favorites-grid-3">
               {displayedFavorites.map((recipe) => (
-                <div key={recipe.id} className="save-recipe-card" onClick={() => navigate(`/recipes/${recipe.id}`)} style={{ cursor: 'pointer' }}>
+                <div key={recipe.id} className="save-recipe-card clickable" onClick={() => navigate(`/recipes/${recipe.id}`)}>
                   <div className="card-image-wrapper">
                     <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                     {isOwnProfile && (
@@ -529,23 +630,10 @@ export const UserProfile: React.FC = () => {
               ))}
 
               {hasMoreFavorites && (
-                <div 
-                  className="save-recipe-card" 
-                  onClick={() => setShowAllFavorites(true)} 
-                  style={{ 
-                    cursor: 'pointer', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    minHeight: '220px', 
-                    backgroundColor: '#1a1f1c',
-                    border: '2px dashed #37413b'
-                  }}
-                >
-                  <Plus size={40} color="#10b981" style={{ marginBottom: '10px' }} />
-                  <h3 style={{ color: '#10b981', margin: 0 }}>Odkryj więcej</h3>
-                  <p style={{ color: '#6b7280', fontSize: '0.9rem', marginTop: '5px' }}>
+                <div className="save-recipe-card profile-action-tile" onClick={() => setShowAllFavorites(true)}>
+                  <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                  <h3 className="profile-action-tile-title">Odkryj więcej</h3>
+                  <p className="profile-action-tile-subtitle">
                     +{favoriteRecipes.length - 5} przepisów
                   </p>
                 </div>
@@ -559,18 +647,12 @@ export const UserProfile: React.FC = () => {
         <section className="profile-section">
           {!activeCollectionId ? (
             <>
-              <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="section-header">
                 <h2>Collections</h2>
                 {isOwnProfile && (
                   <button 
                     onClick={() => toggleSectionPrivacy('is_collections_public')}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '6px',
-                      background: profile.is_collections_public ? '#10b98120' : '#ef444420',
-                      color: profile.is_collections_public ? '#10b981' : '#ef4444',
-                      border: `1px solid ${profile.is_collections_public ? '#10b98150' : '#ef444450'}`,
-                      padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem'
-                    }}
+                    className={`btn-privacy ${profile.is_collections_public ? 'public' : 'private'}`}
                   >
                     {profile.is_collections_public ? <Eye size={16} /> : <EyeOff size={16} />}
                     {profile.is_collections_public ? 'Public for others' : 'Hidden for others'}
@@ -579,34 +661,25 @@ export const UserProfile: React.FC = () => {
               </div>
               
               {collections.length === 0 && !isOwnProfile ? (
-                <div style={{ textAlign: 'center', padding: '4rem 0', color: '#6b7280' }}>
-                  <Folder size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
+                <div className="profile-empty-state">
+                  <Folder size={48} className="profile-empty-icon" />
                   <h3>Brak folderów</h3>
-                  <p style={{ marginTop: '0.5rem' }}>Ten użytkownik nie utworzył jeszcze żadnej kolekcji.</p>
+                  <p>Ten użytkownik nie utworzył jeszcze żadnej kolekcji.</p>
                 </div>
               ) : (
-                <div className="recent-saves-grid">
+                <div className="recent-saves-grid favorites-grid-3">
                   {isOwnProfile && (
-                    <div 
-                      className="save-recipe-card" 
-                      onClick={() => setIsCreatingFolder(true)} 
-                      style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '220px', border: '2px dashed #37413b', background: 'transparent' }}
-                    >
-                      <Plus size={40} color="#10b981" style={{ marginBottom: '10px' }} />
-                      <h3 style={{ color: '#10b981', margin: 0 }}>Nowy folder</h3>
+                    <div className="save-recipe-card profile-action-tile transparent" onClick={() => setIsCreatingFolder(true)}>
+                      <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                      <h3 className="profile-action-tile-title">Nowy folder</h3>
                     </div>
                   )}
                   
                   {collections.map(col => (
-                    <div 
-                      key={col.id} 
-                      className="save-recipe-card" 
-                      onClick={() => setActiveCollectionId(col.id)} 
-                      style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '220px', backgroundColor: '#1a1f1c' }}
-                    >
-                      <Folder size={48} color="#9ca3af" style={{ marginBottom: '15px' }} />
-                      <h3 style={{ color: '#f3f4f6', margin: 0, textAlign: 'center' }}>{col.name}</h3>
-                      <p style={{ color: '#6b7280', fontSize: '0.9rem', marginTop: '5px' }}>{col.recipes.length} przepisów</p>
+                    <div key={col.id} className="save-recipe-card profile-folder-tile" onClick={() => setActiveCollectionId(col.id)}>
+                      <Folder size={48} color="#9ca3af" className="profile-folder-icon" />
+                      <h3 className="profile-folder-title">{col.name}</h3>
+                      <p className="profile-action-tile-subtitle">{col.recipes.length} przepisów</p>
                     </div>
                   ))}
                 </div>
@@ -614,35 +687,28 @@ export const UserProfile: React.FC = () => {
             </>
           ) : (
             <>
-              <div className="section-header" style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                <button 
-                  onClick={() => setActiveCollectionId(null)}
-                  style={{ background: 'transparent', border: 'none', color: '#10b981', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
-                >
+              <div className="section-header collection-sub-header">
+                <button className="btn-back-collection" onClick={() => setActiveCollectionId(null)}>
                   <ArrowLeft size={20} />
                 </button>
-                <h2 style={{ margin: 0 }}>{activeCollectionObj?.name}</h2>
+                <h2>{activeCollectionObj?.name}</h2>
               </div>
 
               {activeCollectionObj?.recipes.length === 0 && !isOwnProfile ? (
-                <div style={{ textAlign: 'center', padding: '4rem 0', color: '#6b7280' }}>
+                <div className="profile-empty-state">
                   <p>Ten folder jest jeszcze pusty.</p>
                 </div>
               ) : (
-                <div className="recent-saves-grid" style={{ marginTop: '20px' }}>
+                <div className="recent-saves-grid favorites-grid-3 collection-recipes-grid">
                   {isOwnProfile && (
-                    <div 
-                      className="save-recipe-card" 
-                      onClick={() => setIsAddingRecipes(true)} 
-                      style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '220px', border: '2px dashed #37413b', background: 'transparent' }}
-                    >
-                      <Plus size={40} color="#10b981" style={{ marginBottom: '10px' }} />
-                      <h3 style={{ color: '#10b981', margin: 0 }}>Dodaj z polubionych</h3>
+                    <div className="save-recipe-card profile-action-tile transparent" onClick={() => setIsAddingRecipes(true)}>
+                      <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                      <h3 className="profile-action-tile-title">Dodaj z polubionych</h3>
                     </div>
                   )}
                   
                   {activeCollectionObj?.recipes.map(recipe => (
-                    <div key={recipe.id} className="save-recipe-card" onClick={() => navigate(`/recipes/${recipe.id}`)} style={{ cursor: 'pointer' }}>
+                    <div key={recipe.id} className="save-recipe-card clickable" onClick={() => navigate(`/recipes/${recipe.id}`)}>
                       <div className="card-image-wrapper">
                         <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                         <div className="recipe-badges">
@@ -663,45 +729,192 @@ export const UserProfile: React.FC = () => {
 
       {activeTab === 'history' && (isOwnProfile || profile.is_history_public) && (
         <section className="profile-section">
-          <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="section-header">
             <h2>Cooked History</h2>
             {isOwnProfile && (
               <button 
                 onClick={() => toggleSectionPrivacy('is_history_public')}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '6px',
-                  background: profile.is_history_public ? '#10b98120' : '#ef444420',
-                  color: profile.is_history_public ? '#10b981' : '#ef4444',
-                  border: `1px solid ${profile.is_history_public ? '#10b98150' : '#ef444450'}`,
-                  padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem'
-                }}
+                className={`btn-privacy ${profile.is_history_public ? 'public' : 'private'}`}
               >
                 {profile.is_history_public ? <Eye size={16} /> : <EyeOff size={16} />}
                 {profile.is_history_public ? 'Public for others' : 'Hidden for others'}
               </button>
             )}
           </div>
-          <div style={{ textAlign: 'center', padding: '4rem 0', color: '#6b7280' }}>
-            <History size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-            <h3>No Cooking History Yet</h3>
-          </div>
+
+          {cookedHistory.length === 0 ? (
+            <div className="profile-empty-state">
+              <History size={48} className="profile-empty-icon" />
+              <h3>No Cooking History Yet</h3>
+              <p>Ukończ przepis w trybie gotowania, aby zapisać go w historii.</p>
+            </div>
+          ) : (
+            <>
+              {thisWeekItems.length > 0 && (
+                <div className="history-group">
+                  <div className="history-group-header">
+                    <div className="history-group-title">
+                      <span className="history-group-dot" />
+                      <h3>This Week</h3>
+                      <span className="history-group-count">
+                        {thisWeekItems.length} {thisWeekItems.length === 1 ? 'meal' : 'meals'} cooked
+                      </span>
+                    </div>
+                    <span className="history-date-range">{formatRangeLabel(thisWeekStart, thisWeekEnd)}</span>
+                  </div>
+
+                  <div className="history-cards-grid">
+                    {thisWeekItems.map((item, idx) => (
+                      <div key={`${item.id}-${item.cookedAt}-${idx}`} className="history-card">
+                        <div className="history-card-image" onClick={() => navigate(`/recipes/${item.id}`)}>
+                          <img src={item.image} alt={item.title} />
+                          <span className="history-timestamp-pill">
+                            <History size={12} color="#13ec13" /> {formatCookedTimestamp(item.cookedAt)}
+                          </span>
+                          <div className="history-badges-row">
+                            {item.prep_time ? <span className="history-pill-green">{item.prep_time} min</span> : null}
+                            {item.calories ? <span className="history-pill-dark">{item.calories} kcal</span> : null}
+                            {item.category ? <span className="history-pill-dark">{item.category}</span> : null}
+                          </div>
+                        </div>
+
+                        <div className="history-card-content">
+                          <h4 className="history-card-title" onClick={() => navigate(`/recipes/${item.id}`)}>
+                            {item.title}
+                          </h4>
+
+                          <div className="history-card-footer">
+                            <span className="history-cooked-total">
+                              Cooked {item.totalCount} {item.totalCount === 1 ? 'time' : 'times'} total
+                            </span>
+                            <button
+                              className="btn-cook-again"
+                              onClick={() => navigate(`/recipes/${item.id}`)}
+                            >
+                              <RotateCcw size={13} /> Cook Again
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {lastWeekItems.length > 0 && (
+                <div className="history-group">
+                  <div className="history-group-header">
+                    <div className="history-group-title">
+                      <span className="history-group-dot" />
+                      <h3>Last Week</h3>
+                      <span className="history-group-count">
+                        {lastWeekItems.length} {lastWeekItems.length === 1 ? 'meal' : 'meals'} cooked
+                      </span>
+                    </div>
+                    <span className="history-date-range">{formatRangeLabel(lastWeekStart, lastWeekEnd)}</span>
+                  </div>
+
+                  <div className="history-cards-grid">
+                    {lastWeekItems.map((item, idx) => (
+                      <div key={`${item.id}-${item.cookedAt}-${idx}`} className="history-card">
+                        <div className="history-card-image" onClick={() => navigate(`/recipes/${item.id}`)}>
+                          <img src={item.image} alt={item.title} />
+                          <span className="history-timestamp-pill">
+                            <History size={12} color="#13ec13" /> {formatCookedTimestamp(item.cookedAt)}
+                          </span>
+                          <div className="history-badges-row">
+                            {item.prep_time ? <span className="history-pill-green">{item.prep_time} min</span> : null}
+                            {item.calories ? <span className="history-pill-dark">{item.calories} kcal</span> : null}
+                            {item.category ? <span className="history-pill-dark">{item.category}</span> : null}
+                          </div>
+                        </div>
+
+                        <div className="history-card-content">
+                          <h4 className="history-card-title" onClick={() => navigate(`/recipes/${item.id}`)}>
+                            {item.title}
+                          </h4>
+
+                          <div className="history-card-footer">
+                            <span className="history-cooked-total">
+                              Cooked {item.totalCount} {item.totalCount === 1 ? 'time' : 'times'} total
+                            </span>
+                            <button
+                              className="btn-cook-again"
+                              onClick={() => navigate(`/recipes/${item.id}`)}
+                            >
+                              <RotateCcw size={13} /> Cook Again
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {earlierThisMonthItems.length > 0 && (
+                <div className="history-group">
+                  <div className="history-group-header">
+                    <div className="history-group-title">
+                      <span className="history-group-dot muted" />
+                      <h3>Earlier this Month</h3>
+                      <span className="history-group-count">
+                        {earlierThisMonthItems.length} {earlierThisMonthItems.length === 1 ? 'meal' : 'meals'} cooked
+                      </span>
+                    </div>
+                    {earlierMonthEnd >= monthStart && (
+                      <span className="history-date-range">{formatRangeLabel(monthStart, earlierMonthEnd)}</span>
+                    )}
+                  </div>
+
+                  <div className="history-month-list">
+                    {earlierThisMonthItems.map((item, idx) => {
+                      const cookedDay = new Date(item.cookedAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      });
+                      return (
+                        <div key={`${item.id}-${item.cookedAt}-${idx}`} className="history-month-row">
+                          <div className="history-month-left" onClick={() => navigate(`/recipes/${item.id}`)}>
+                            <img src={item.image} alt={item.title} className="history-month-thumb" />
+                            <div>
+                              <div className="history-month-title-row">
+                                <h4>{item.title}</h4>
+                                {item.category && <span className="history-pill-green">{item.category}</span>}
+                              </div>
+                              <p className="history-month-meta">
+                                Cooked on {cookedDay}
+                                {item.prep_time ? ` • ${item.prep_time} mins` : ''}
+                                {item.calories ? ` • ${item.calories} kcal` : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            className="btn-cook-again-outline"
+                            onClick={() => navigate(`/recipes/${item.id}`)}
+                          >
+                            <RotateCcw size={13} /> Cook Again
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
 
       {activeTab === 'myRecipes' && (isOwnProfile || profile.is_my_recipes_public) && (
         <section className="profile-section">
-          <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="section-header">
             <h2>{isOwnProfile ? 'My Recipes' : `Recipes by ${profile.username}`}</h2>
             {isOwnProfile && (
               <button 
                 onClick={() => toggleSectionPrivacy('is_my_recipes_public')}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '6px',
-                  background: profile.is_my_recipes_public ? '#10b98120' : '#ef444420',
-                  color: profile.is_my_recipes_public ? '#10b981' : '#ef4444',
-                  border: `1px solid ${profile.is_my_recipes_public ? '#10b98150' : '#ef444450'}`,
-                  padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem'
-                }}
+                className={`btn-privacy ${profile.is_my_recipes_public ? 'public' : 'private'}`}
               >
                 {profile.is_my_recipes_public ? <Eye size={16} /> : <EyeOff size={16} />}
                 {profile.is_my_recipes_public ? 'Public for others' : 'Hidden for others'}
@@ -710,13 +923,13 @@ export const UserProfile: React.FC = () => {
           </div>
           
           {myRecipes.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2rem 0', color: '#6b7280' }}>
+            <div className="profile-empty-compact">
               <p>Brak stworzonych przepisów.</p>
             </div>
           ) : (
-            <div className="recent-saves-grid">
+            <div className="recent-saves-grid favorites-grid-3">
               {myRecipes.map((recipe) => (
-                <div key={recipe.id} className="save-recipe-card" onClick={() => navigate(`/recipes/${recipe.id}`)} style={{ cursor: 'pointer' }}>
+                <div key={recipe.id} className="save-recipe-card clickable" onClick={() => navigate(`/recipes/${recipe.id}`)}>
                   <div className="card-image-wrapper">
                     <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                   </div>
@@ -773,7 +986,7 @@ export const UserProfile: React.FC = () => {
 
       {isCreatingFolder && isOwnProfile && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '400px' }}>
+          <div className="modal-content modal-content-sm">
             <h2>Nowy folder kolekcji</h2>
             <form onSubmit={handleCreateFolder} className="edit-profile-form">
               <div className="form-group">
@@ -798,31 +1011,26 @@ export const UserProfile: React.FC = () => {
 
       {isAddingRecipes && isOwnProfile && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '800px', width: '90%' }}>
+          <div className="modal-content modal-content-lg">
             <h2>Wybierz przepisy do dodania</h2>
-            <p style={{ color: '#9ca3af', marginBottom: '20px' }}>Kliknij przepisy ze swoich ulubionych, aby dodać je do tego folderu.</p>
+            <p className="modal-subtitle">Kliknij przepisy ze swoich ulubionych, aby dodać je do tego folderu.</p>
             
             {favoriteRecipes.length === 0 ? (
-              <p style={{ textAlign: 'center', color: '#6b7280' }}>Nie masz jeszcze żadnych ulubionych przepisów.</p>
+              <p className="modal-empty-text">Nie masz jeszcze żadnych ulubionych przepisów.</p>
             ) : (
-              <div className="recent-saves-grid" style={{ maxHeight: '50vh', overflowY: 'auto', paddingRight: '10px' }}>
+              <div className="recent-saves-grid modal-recipes-scroll">
                 {favoriteRecipes.map(recipe => {
                   const isSelected = recipe.id !== undefined && selectedRecipeIds.includes(recipe.id);
                   return (
                     <div 
                       key={recipe.id} 
-                      className="save-recipe-card" 
-                      onClick={() => toggleRecipeSelection(recipe.id)} 
-                      style={{ 
-                        cursor: 'pointer', 
-                        border: isSelected ? '2px solid #10b981' : '2px solid transparent',
-                        opacity: isSelected ? 0.8 : 1
-                      }}
+                      className={`save-recipe-card modal-selectable-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => toggleRecipeSelection(recipe.id)}
                     >
                       <div className="card-image-wrapper">
                         <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                         {isSelected && (
-                          <div style={{ position: 'absolute', top: '10px', right: '10px', background: '#10b981', borderRadius: '50%', padding: '5px' }}>
+                          <div className="modal-selected-badge">
                             <Check size={16} color="white" />
                           </div>
                         )}
@@ -836,7 +1044,7 @@ export const UserProfile: React.FC = () => {
               </div>
             )}
             
-            <div className="modal-actions" style={{ marginTop: '20px' }}>
+            <div className="modal-actions modal-actions-spaced">
               <button type="button" className="btn-cancel" onClick={() => { setIsAddingRecipes(false); setSelectedRecipeIds([]); }}>Anuluj</button>
               <button type="button" className="btn-save" onClick={handleSaveRecipesToFolder}>Zapisz w folderze</button>
             </div>

@@ -377,22 +377,17 @@ export const RecipeDetail: React.FC = () => {
             <div className="meta-info-row">
               <div className="meta-item">
                 <span className="meta-label">Created By</span>
-                <Link
-                  to={`/profile/${authorName}`}
-                  className="author-box"
-                  style={{ cursor: 'pointer', textDecoration: 'none' }}
-                >
-                  <div className="avatar" style={{ overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Link to={`/profile/${authorName}`} className="author-box">
+                  <div className="avatar author-avatar-wrapper">
                     <img
                       src={authorAvatarUrl}
                       alt={authorName || 'Chef'}
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).src = defaultAvatar;
                       }}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   </div>
-                  <span className="meta-value" style={{ color: '#f3f4f6' }}>{authorName || 'Chef'}</span>
+                  <span className="meta-value author-name-text">{authorName || 'Chef'}</span>
                 </Link>
               </div>
 
@@ -406,7 +401,7 @@ export const RecipeDetail: React.FC = () => {
               </div>
             </div>
 
-            <div className="action-buttons-row" style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
+            <div className="action-buttons-row">
               <button
                 className="btn-primary-green primary-green"
                 onClick={() => setIsCookingModeOpen(true)}
@@ -415,9 +410,8 @@ export const RecipeDetail: React.FC = () => {
               </button>
 
               <button
-                className="btn-icon"
+                className={`btn-icon ${isLiked ? 'is-liked' : ''}`}
                 onClick={handleLikeClick}
-                style={{ color: isLiked ? '#ef4444' : 'inherit' }}
               >
                 <Icon.Heart
                   size={18}
@@ -426,17 +420,12 @@ export const RecipeDetail: React.FC = () => {
                 />
               </button>
 
-              <div style={{ position: 'relative' }}>
+              <div className="share-wrapper">
                 <button className="btn-icon" onClick={handleShare}>
                   <Icon.Share2 size={18} />
                 </button>
                 {shareTooltip && (
-                  <span style={{
-                    position: 'absolute', top: '-35px', left: '50%', transform: 'translateX(-50%)',
-                    background: '#10b981', color: '#000', padding: '4px 10px',
-                    borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap',
-                    boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
-                  }}>
+                  <span className="share-tooltip">
                     Skopiowano!
                   </span>
                 )}
@@ -459,17 +448,12 @@ export const RecipeDetail: React.FC = () => {
                     <Icon.Star
                       key={star}
                       size={20}
+                      className={`rating-star-icon ${isLoggedIn ? 'interactive' : 'disabled'} ${hoveredStar === star ? 'hovered' : ''} ${!isLoggedIn && userRating === null ? 'unrated-guest' : ''}`}
                       fill={star <= (hoveredStar !== null ? hoveredStar : (userRating || 0)) ? "#eab308" : "none"}
                       color={star <= (hoveredStar !== null ? hoveredStar : (userRating || 0)) ? "#eab308" : "#6b7280"}
                       onMouseEnter={() => setHoveredStar(star)}
                       onMouseLeave={() => setHoveredStar(null)}
                       onClick={() => handleRate(star)}
-                      style={{
-                        cursor: isLoggedIn ? 'pointer' : 'not-allowed',
-                        transition: 'all 0.2s ease',
-                        transform: hoveredStar === star ? 'scale(1.15)' : 'scale(1)',
-                        opacity: !isLoggedIn && userRating === null ? 0.5 : 1
-                      }}
                     />
                   ))}
                 </div>
@@ -487,7 +471,7 @@ export const RecipeDetail: React.FC = () => {
               {recipeImage ? (
                 <img src={recipeImage} alt={recipe.title} />
               ) : (
-                <div style={{ width: '100%', height: '300px', background: '#1c2420', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '16px', color: '#6b7280' }}>
+                <div className="main-image-placeholder">
                   Brak zdjęcia przepisu
                 </div>
               )}
@@ -628,7 +612,7 @@ export const RecipeDetail: React.FC = () => {
                     );
                   })
                 ) : (
-                  <p style={{ color: '#9ca3af', textAlign: 'center', padding: '1rem 0' }}>Brak składników.</p>
+                  <p className="empty-ingredients-msg">Brak składników.</p>
                 )}
               </ul>
 
@@ -658,7 +642,7 @@ export const RecipeDetail: React.FC = () => {
 
           <div className="comments-list">
             {comments.length === 0 ? (
-              <p style={{ color: '#9ca3af', fontSize: '0.9rem', textAlign: 'center', margin: '20px 0' }}>
+              <p className="empty-comments-msg">
                 Brak komentarzy. Bądź pierwszym, który oceni ten przepis!
               </p>
             ) : (
@@ -673,7 +657,7 @@ export const RecipeDetail: React.FC = () => {
 
                 return (
                   <div className="comment-item" key={c.id}>
-                    <Link to={`/profile/${c.username}`} className="comment-avatar-link" style={{ padding: 0, overflow: 'hidden' }}>
+                    <Link to={`/profile/${c.username}`} className="comment-avatar-link">
                       <img
                         src={commentAuthorAvatar}
                         alt={c.username}
@@ -681,11 +665,10 @@ export const RecipeDetail: React.FC = () => {
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).src = defaultAvatar;
                         }}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     </Link>
 
-                    <div className="comment-body" style={{ width: '100%' }}>
+                    <div className="comment-body">
                       <div className="comment-author">
                         <Link to={`/profile/${c.username}`} className="comment-author-name">
                           <strong>{c.username}</strong>
@@ -693,7 +676,7 @@ export const RecipeDetail: React.FC = () => {
                         <span className="comment-time">{timeAgo(c.date)}</span>
                       </div>
 
-                      <p style={{ marginTop: '8px', marginBottom: '8px' }}>{c.text}</p>
+                      <p className="comment-text">{c.text}</p>
 
                       <div className="comment-actions">
                         <button
@@ -740,6 +723,10 @@ export const RecipeDetail: React.FC = () => {
         onClose={() => setIsCookingModeOpen(false)}
         recipeId={recipe.id}
         recipeTitle={recipe.title}
+        recipeImage={recipe.get_image || recipe.image_url || ''}
+        prepTime={recipe.prep_time}
+        calories={recipe.calories}
+        category={recipe.category}
         steps={modalSteps}
         ingredients={modalIngredients}
       />

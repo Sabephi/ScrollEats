@@ -4,6 +4,7 @@ import { Search, Plus, LogIn, LogOut } from 'lucide-react';
 import logoImg from '../assets/logo.svg';
 import logotypImg from '../assets/logotyp.svg';
 import defaultAvatar from '../assets/default_avatar.jpg';
+import './Navbar.css';
 
 export const Navbar: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);

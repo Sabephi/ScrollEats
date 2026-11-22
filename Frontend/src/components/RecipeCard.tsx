@@ -3,6 +3,7 @@ import { type Recipe, toggleFavorite } from '../api';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, MessageCircle, Share2 } from 'lucide-react';
 import defaultAvatar from '../assets/default_avatar.jpg';
+import './RecipeCard.css';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -121,40 +122,19 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe }) => {
   return (
     <article className="recipe-card">
       <div className="card-header">
-        <div
-          className="author-info"
-          onClick={handleAuthorClick}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="author-avatar" style={{ overflow: 'hidden', padding: 0 }}>
+        <div className="author-info" onClick={handleAuthorClick}>
+          <div className="author-avatar">
             <img
               src={authorAvatar}
               alt={authorName}
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = defaultAvatar;
               }}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                borderRadius: '50%',
-                display: 'block',
-              }}
             />
           </div>
           <div>
             <h4 className="author-name">{authorName}</h4>
-            <span
-              style={{
-                fontSize: '11px',
-                color: '#8e9b94',
-                letterSpacing: '0.5px',
-                display: 'block',
-                marginTop: '2px',
-              }}
-            >
-              {addedTime}
-            </span>
+            <span className="author-time">{addedTime}</span>
           </div>
         </div>
         <div className="rating">★ {ratingDisplay}</div>
@@ -201,9 +181,8 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe }) => {
       <div className="card-footer">
         <div className="social-actions">
           <button
-            className="action-btn action-heart"
+            className={`action-btn action-heart ${isLiked ? 'is-liked' : ''}`}
             onClick={handleLikeClick}
-            style={{ color: isLiked ? '#ef4444' : 'inherit' }}
           >
             <Heart
               size={16}

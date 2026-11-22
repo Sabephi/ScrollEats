@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, X, Camera, Image as ImageIcon, Clock } from 'lucide-react';
-import { createRecipe, type RecipeIngredient } from '../api';
+import { createRecipe } from '../api';
 import './AddRecipe.css';
 
 export const AddRecipe: React.FC = () => {
@@ -18,7 +18,7 @@ export const AddRecipe: React.FC = () => {
     title: '',
     description: '',
     prep_time: 0,
-    servings: 4, 
+    servings: 4,
     difficulty: 'beginner',
     calories: 0,
     protein: 0,
@@ -82,14 +82,10 @@ export const AddRecipe: React.FC = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const incrementServings = () => setFormData(prev => ({ ...prev, servings: prev.servings + 1 }));
-  const decrementServings = () => setFormData(prev => ({ ...prev, servings: Math.max(1, prev.servings - 1) }));
+  const incrementServings = () => setFormData((prev) => ({ ...prev, servings: prev.servings + 1 }));
+  const decrementServings = () => setFormData((prev) => ({ ...prev, servings: Math.max(1, prev.servings - 1) }));
 
-  const handleIngredientChange = (
-    index: number,
-    field: string,
-    value: any
-  ) => {
+  const handleIngredientChange = (index: number, field: string, value: any) => {
     const updated = [...ingredients];
     updated[index] = { ...updated[index], [field]: value };
     setIngredients(updated);
@@ -118,7 +114,7 @@ export const AddRecipe: React.FC = () => {
   };
 
   const toggleSelection = (item: string, state: string[], setState: React.Dispatch<React.SetStateAction<string[]>>) => {
-    setState((prev) => prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]);
+    setState((prev) => (prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -157,7 +153,7 @@ export const AddRecipe: React.FC = () => {
       meal_types: mealTypes,
       cuisines: cuisines,
       categories: categories,
-      allergens: allergens
+      allergens: allergens,
     };
 
     try {
@@ -187,23 +183,18 @@ export const AddRecipe: React.FC = () => {
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
             onClick={() => document.getElementById('cover-file-input')?.click()}
-            style={{ cursor: 'pointer', position: 'relative' }}
           >
             <input
               id="cover-file-input"
               type="file"
               accept="image/png, image/jpeg, image/jpg"
-              style={{ display: 'none' }}
+              className="hidden-file-input"
               onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
             />
 
             {imagePreview ? (
-              <div style={{ width: '100%', height: '200px', overflow: 'hidden', borderRadius: '12px' }}>
-                <img
-                  src={imagePreview}
-                  alt="Cover Preview"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
+              <div className="cover-preview-box">
+                <img src={imagePreview} alt="Cover Preview" />
               </div>
             ) : (
               <>
@@ -238,7 +229,7 @@ export const AddRecipe: React.FC = () => {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+            <div className="form-row-3">
               <div className="form-group">
                 <label>PREP TIME (MIN)</label>
                 <div className="input-with-icon">
@@ -254,27 +245,26 @@ export const AddRecipe: React.FC = () => {
                 </div>
               </div>
 
-              {/* Zaktualizowany kontener SERVINGS - dziedziczy style natywnego inputa */}
               <div className="form-group">
                 <label>SERVINGS</label>
-                <div className="input-with-icon" style={{ position: 'relative' }}>
-                  <button 
-                    type="button" 
-                    onClick={decrementServings} 
-                    style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#10b981', fontSize: '20px', cursor: 'pointer', zIndex: 2, padding: 0 }}
+                <div className="input-with-icon servings-control">
+                  <button
+                    type="button"
+                    className="btn-serving-step left"
+                    onClick={decrementServings}
                   >
                     -
                   </button>
                   <input
                     type="text"
+                    className="servings-input"
                     value={formData.servings}
                     readOnly
-                    style={{ textAlign: 'center', width: '100%', cursor: 'default' }}
                   />
-                  <button 
-                    type="button" 
-                    onClick={incrementServings} 
-                    style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#10b981', fontSize: '20px', cursor: 'pointer', zIndex: 2, padding: 0 }}
+                  <button
+                    type="button"
+                    className="btn-serving-step right"
+                    onClick={incrementServings}
                   >
                     +
                   </button>
@@ -331,34 +321,28 @@ export const AddRecipe: React.FC = () => {
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => handleStepDrop(idx, e)}
                   onClick={() => document.getElementById(`step-file-input-${idx}`)?.click()}
-                  style={{ cursor: 'pointer', position: 'relative', marginTop: '10px' }}
                 >
                   <input
                     id={`step-file-input-${idx}`}
                     type="file"
                     accept="image/png, image/jpeg, image/jpg"
-                    style={{ display: 'none' }}
+                    className="hidden-file-input"
                     onChange={(e) => e.target.files?.[0] && handleStepFileSelect(idx, e.target.files[0])}
                   />
 
                   {step.preview ? (
-                    <div style={{ width: '100%', height: '120px', overflow: 'hidden', borderRadius: '8px' }}>
-                      <img
-                        src={step.preview}
-                        alt={`Step ${idx + 1} preview`}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
+                    <div className="step-preview-box">
+                      <img src={step.preview} alt={`Step ${idx + 1} preview`} />
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#1c211f', padding: '8px 12px', borderRadius: '8px', border: '1px solid #37413b' }}>
-                      <ImageIcon size={18} color="#8e9b94" />
+                    <div className="step-url-input-box">
+                      <ImageIcon size={18} className="step-url-icon" />
                       <input
                         type="url"
                         placeholder="Image URL or click/drag to upload step photo"
                         value={step.image}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => handleInstructionChange(idx, 'image', e.target.value)}
-                        style={{ background: 'transparent', border: 'none', color: '#fff', width: '100%', outline: 'none' }}
                       />
                     </div>
                   )}
@@ -437,37 +421,32 @@ export const AddRecipe: React.FC = () => {
 
             <div className="ingredients-inputs-list">
               {ingredients.map((ing, idx) => (
-                <div key={idx} className="ingredient-input-row" style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                <div key={idx} className="ingredient-input-row">
                   <input
                     type="text"
                     className="ing-name"
                     placeholder="e.g. Fresh Cilantro"
                     value={ing.ingredient_name}
                     onChange={(e) => handleIngredientChange(idx, 'ingredient_name', e.target.value)}
-                    style={{ flex: 1 }}
                   />
-                  {/* Używamy tej samej klasy "ing-name" co główny input, by zachować spójność obramowania i tła z pliku CSS */}
                   <input
                     type="text"
-                    className="ing-name"
+                    className="ing-name ing-small"
                     placeholder="e.g. 1"
                     value={ing.amount}
                     onChange={(e) => handleIngredientChange(idx, 'amount', e.target.value)}
-                    style={{ width: '80px', textAlign: 'center' }}
                   />
                   <input
                     type="text"
-                    className="ing-name"
+                    className="ing-name ing-small"
                     placeholder="e.g. szt"
                     value={ing.unit}
                     onChange={(e) => handleIngredientChange(idx, 'unit', e.target.value)}
-                    style={{ width: '80px', textAlign: 'center' }}
                   />
                   <button
                     type="button"
                     className="btn-remove-ing"
                     onClick={() => removeIngredient(idx)}
-                    style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0' }}
                   >
                     <X size={16} />
                   </button>
@@ -477,10 +456,9 @@ export const AddRecipe: React.FC = () => {
           </div>
 
           <div className="card categories-card">
-            
             <div className="cat-section">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <label className="cat-section-title" style={{ margin: 0 }}>MEAL TYPE</label>
+              <div className="cat-section-header">
+                <label className="cat-section-title">MEAL TYPE</label>
               </div>
               <div className="tags-container">
                 {['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink'].map((type) => (
@@ -496,9 +474,9 @@ export const AddRecipe: React.FC = () => {
               </div>
             </div>
 
-            <div className="cat-section" style={{ marginTop: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <label className="cat-section-title" style={{ margin: 0 }}>CUISINE</label>
+            <div className="cat-section">
+              <div className="cat-section-header">
+                <label className="cat-section-title">CUISINE</label>
               </div>
               <div className="tags-container">
                 {['Mediterranean', 'Italian', 'Mexican', 'American', 'French', 'Japanese', 'Chinese', 'Thai', 'Korean', 'Indian', 'Middle Eastern', 'Eastern European'].map((cuisine) => (
@@ -514,7 +492,7 @@ export const AddRecipe: React.FC = () => {
               </div>
             </div>
 
-            <div className="cat-section" style={{ marginTop: '20px' }}>
+            <div className="cat-section">
               <label className="cat-section-title">CATEGORIES</label>
               <div className="tags-container">
                 {['Athletes', 'Vegan', 'Quick & Easy'].map((cat) => (
@@ -530,14 +508,14 @@ export const AddRecipe: React.FC = () => {
               </div>
             </div>
 
-            <div className="cat-section" style={{ marginTop: '20px' }}>
+            <div className="cat-section">
               <label className="cat-section-title">ALLERGENS</label>
               <div className="allergens-grid">
                 {['Gluten-free', 'Dairy-free', 'Nut-free', 'Soy-free'].map((allergen) => (
                   <label key={allergen} className="custom-checkbox-label">
-                    <input 
-                      type="checkbox" 
-                      className="custom-checkbox-input" 
+                    <input
+                      type="checkbox"
+                      className="custom-checkbox-input"
                       checked={allergens.includes(allergen)}
                       onChange={() => toggleSelection(allergen, allergens, setAllergens)}
                     />
@@ -550,7 +528,7 @@ export const AddRecipe: React.FC = () => {
           </div>
 
           {!isAuthenticated && (
-            <div style={{ color: '#ef4444', marginBottom: '10px', fontSize: '14px', textAlign: 'center' }}>
+            <div className="auth-warning-text">
               Zaloguj się, aby móc opublikować przepis.
             </div>
           )}
@@ -559,7 +537,6 @@ export const AddRecipe: React.FC = () => {
             type="submit"
             className="btn-publish"
             disabled={loading || !isAuthenticated}
-            style={{ opacity: isAuthenticated ? 1 : 0.5, cursor: isAuthenticated ? 'pointer' : 'not-allowed' }}
           >
             {loading ? 'PUBLISHING...' : 'PUBLISH RECIPE'}
           </button>

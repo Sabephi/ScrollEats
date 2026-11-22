@@ -192,8 +192,8 @@ function HomeFeed() {
     });
 
   return (
-    <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '24px 16px', boxSizing: 'border-box' }}>
-      <div style={{ display: 'flex', gap: '24px', width: '100%', maxWidth: '1200px', alignItems: 'flex-start', boxSizing: 'border-box' }}>
+    <div className="home-feed-page">
+      <div className="home-feed-layout">
         <FiltersSidebar
           filters={filters}
           onApply={(newFilters) => setFilters(newFilters)}
@@ -201,26 +201,26 @@ function HomeFeed() {
           activeCount={activeFiltersCount}
         />
 
-        <main className="feed-container" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '20px', boxSizing: 'border-box' }}>
+        <main className="feed-container">
           {filteredRecipes.map((recipe) => (
             <RecipeCard key={recipe.id} recipe={recipe} />
           ))}
 
           {!loading && !error && filteredRecipes.length === 0 && (
-            <p style={{ textAlign: 'center', marginTop: '3rem', color: '#9ca3af', width: '100%' }}>
+            <p className="feed-empty-msg">
               Brak przepisów pasujących do wybranych filtrów.
             </p>
           )}
 
-          <div ref={observerTarget} style={{ padding: '2rem 0', textAlign: 'center', width: '100%' }}>
+          <div ref={observerTarget} className="feed-observer-footer">
             {loading && (
-              <p style={{ color: '#22c55e', fontWeight: 600 }}>
+              <p className="feed-loading-msg">
                 ⏳ Ładowanie kolejnych przepisów...
               </p>
             )}
-            {error && <p style={{ color: '#ef4444' }}>{error}</p>}
+            {error && <p className="feed-error-msg">{error}</p>}
             {!hasMore && recipes.length > 0 && (
-              <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>
+              <p className="feed-end-msg">
                 Wyświetlono wszystkie dostępne przepisy!
               </p>
             )}

@@ -144,3 +144,9 @@
   pointer-events: auto;
   cursor: pointer;
 }
+
+.range-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
