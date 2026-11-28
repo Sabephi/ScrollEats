@@ -16,7 +16,11 @@ import {
   Folder,
   ArrowLeft,
   Flame,
-  RotateCcw
+  RotateCcw,
+  Trash2,
+  Ban,
+  Shield,
+  Flag
 } from 'lucide-react';
 import { fetchFavorites, toggleFavorite, fetchRecipes, type Recipe } from '../api';
 import defaultAvatar from '../assets/default_avatar.jpg';
@@ -26,6 +30,9 @@ interface UserProfileData {
   id: number;
   username: string;
   email?: string;
+  role?: string;
+  is_staff?: boolean;
+  is_superuser?: boolean;
   first_name: string;
   last_name: string;
   bio: string;
@@ -84,6 +91,7 @@ export const UserProfile: React.FC = () => {
   });
 
   const [isOwnProfile, setIsOwnProfile] = useState<boolean>(false);
+  const [isStaffOrMod, setIsStaffOrMod] = useState<boolean>(false);
 
   const [collections, setCollections] = useState<CustomCollection[]>([]);
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
@@ -93,6 +101,32 @@ export const UserProfile: React.FC = () => {
   
   const [isAddingRecipes, setIsAddingRecipes] = useState(false);
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      setIsStaffOrMod(false);
+      return;
+    }
+
+    fetch('/api/users/profile/', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((me) => {
+        if (me) {
+          const staffCheck =
+            me.is_staff === true ||
+            me.is_superuser === true ||
+            me.role === 'Admin' ||
+            me.role === 'Moderator';
+          setIsStaffOrMod(staffCheck);
+        } else {
+          setIsStaffOrMod(false);
+        }
+      })
+      .catch(() => setIsStaffOrMod(false));
+  }, []);
 
   useEffect(() => {
     if (profile && collections.length > 0) {
@@ -195,6 +229,17 @@ export const UserProfile: React.FC = () => {
         }
         setIsOwnProfile(checkOwn);
 
+        if (checkOwn) {
+          const ownStaffCheck =
+            data.is_staff === true ||
+            data.is_superuser === true ||
+            data.role === 'Admin' ||
+            data.role === 'Moderator';
+          if (ownStaffCheck) {
+            setIsStaffOrMod(true);
+          }
+        }
+
         try {
           const allRecipesData = await fetchRecipes(1);
           const recipesArray = Array.isArray(allRecipesData) ? allRecipesData : (allRecipesData.results || []);
@@ -249,6 +294,143 @@ export const UserProfile: React.FC = () => {
 
     fetchProfileData();
   }, [username, navigate]);
+
+  const handleDeleteOwnAccount = async () => {
+    if (!profile || !isOwnProfile || isStaffOrMod) return;
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
+    const confirmation = window.prompt(
+      `Ta operacja trwale usunie Twoje konto (@${profile.username}), wszystkie przepisy oraz komentarze.\nAby potwierdzić, wpisz swoją nazwę użytkownika (${profile.username}):`
+    );
+
+    if (confirmation !== profile.username) {
+      if (confirmation !== null) {
+        alert('Wpisana nazwa użytkownika nie zgadza się. Anulowano usuwanie konta.');
+      }
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/users/profile/', {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok && res.status !== 204) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.detail || `Nie udało się usunąć konta (HTTP ${res.status}).`);
+        return;
+      }
+
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('username');
+      localStorage.removeItem('user_is_staff_or_mod');
+      alert('Twoje konto zostało trwale usunięte.');
+      navigate('/auth');
+      window.location.reload();
+    } catch {
+      alert('Błąd sieci podczas usuwania konta.');
+    }
+  };
+
+  const handleShareProfile = () => {
+    navigator.clipboard.writeText(window.location.href);
+    alert('Skopiowano link do profilu do schowka!');
+  };
+
+  const handleReportProfile = () => {
+    const token = localStorage.getItem('access_token');
+    const currentUsername = localStorage.getItem('username') || 'guest';
+
+    if (!token) {
+      alert('Zaloguj się, aby zgłosić profil.');
+      return;
+    }
+    if (!profile || isOwnProfile) return;
+
+    const reason = window.prompt(
+      'Podaj powód zgłoszenia profilu (opcjonalnie):',
+      'Naruszenie regulaminu społeczności'
+    );
+    if (reason === null) return;
+
+    try {
+      const storageKey = 'scrolleats_reported_profiles';
+      const existing: any[] = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      const numericId = Number(profile.id);
+      const alreadyReported = existing.some(
+        (item) =>
+          (numericId > 0 && Number(item.user_id) === numericId) ||
+          item.username === profile.username
+      );
+
+      if (!alreadyReported) {
+        existing.unshift({
+          id: Date.now(),
+          user_id: numericId,
+          username: profile.username,
+          reported_by: currentUsername,
+          reason: reason.trim() || 'Naruszenie regulaminu społeczności',
+          created_at: new Date().toLocaleString('pl-PL'),
+        });
+        localStorage.setItem(storageKey, JSON.stringify(existing));
+      }
+    } catch {
+      // ignoruj błędy localStorage
+    }
+
+    alert('Zgłoszenie profilu zostało wysłane. Dziękujemy za dbanie o społeczność.');
+  };
+
+  const handleBanProfileUser = async () => {
+    if (!profile || isOwnProfile || !isStaffOrMod) return;
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
+    if (
+      !window.confirm(
+        `Czy na pewno zbanować i trwale usunąć konto użytkownika @${profile.username} (#${profile.id})?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/users/admin/users/${profile.id}/`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok && res.status !== 204) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.error || errData.detail || `Nie udało się zbanować użytkownika (HTTP ${res.status}).`);
+        return;
+      }
+
+      try {
+        const stored: any[] = JSON.parse(
+          localStorage.getItem('scrolleats_reported_profiles') || '[]'
+        );
+        const updated = stored.filter(
+          (item) => Number(item.user_id) !== Number(profile.id) && item.username !== profile.username
+        );
+        localStorage.setItem('scrolleats_reported_profiles', JSON.stringify(updated));
+      } catch {
+        // ignoruj
+      }
+
+      alert(`Użytkownik @${profile.username} został zbanowany i usunięty.`);
+      navigate('/');
+    } catch {
+      alert('Błąd sieci podczas banowania użytkownika.');
+    }
+  };
 
   const handleEditClick = () => {
     if (profile) {
@@ -515,9 +697,60 @@ export const UserProfile: React.FC = () => {
                 <button className="btn-edit-profile" onClick={handleEditClick}>
                   <Edit3 size={15} /> Edit Profile
                 </button>
-                <button className="btn-icon-action" aria-label="Share profile">
+                <button
+                  className="btn-icon-action"
+                  onClick={handleShareProfile}
+                  aria-label="Share profile"
+                  title="Udostępnij profil"
+                >
                   <Share2 size={16} />
                 </button>
+
+                {isStaffOrMod ? (
+                  <button
+                    className="btn-edit-profile btn-admin-panel"
+                    onClick={() => navigate('/admin')}
+                  >
+                    <Shield size={15} /> Admin Panel
+                  </button>
+                ) : (
+                  <button
+                    className="btn-edit-profile btn-delete-account"
+                    onClick={handleDeleteOwnAccount}
+                  >
+                    <Trash2 size={15} /> Delete Account
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!isOwnProfile && (
+              <div className="profile-actions">
+                <button
+                  className="btn-icon-action"
+                  onClick={handleShareProfile}
+                  aria-label="Share profile"
+                  title="Udostępnij profil"
+                >
+                  <Share2 size={16} />
+                </button>
+
+                <button
+                  className="btn-edit-profile"
+                  onClick={handleReportProfile}
+                  title="Zgłoś profil"
+                >
+                  <Flag size={15} /> Zgłoś profil
+                </button>
+
+                {isStaffOrMod && (
+                  <button
+                    className="btn-edit-profile btn-ban-account"
+                    onClick={handleBanProfileUser}
+                  >
+                    <Ban size={15} /> Zbanuj konto
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -616,7 +849,7 @@ export const UserProfile: React.FC = () => {
                     <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                     {isOwnProfile && (
                       <button className="heart-btn" onClick={(e) => handleRemoveFavorite(e, recipe.id)}>
-                        <Heart size={16} fill="#ef4444" color="#ef4444" className="heart-icon" />
+                        <Heart size={16} className="heart-icon" />
                       </button>
                     )}
                     <div className="recipe-badges">
@@ -631,7 +864,7 @@ export const UserProfile: React.FC = () => {
 
               {hasMoreFavorites && (
                 <div className="save-recipe-card profile-action-tile" onClick={() => setShowAllFavorites(true)}>
-                  <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                  <Plus size={40} className="profile-action-tile-icon" />
                   <h3 className="profile-action-tile-title">Odkryj więcej</h3>
                   <p className="profile-action-tile-subtitle">
                     +{favoriteRecipes.length - 5} przepisów
@@ -670,14 +903,14 @@ export const UserProfile: React.FC = () => {
                 <div className="recent-saves-grid favorites-grid-3">
                   {isOwnProfile && (
                     <div className="save-recipe-card profile-action-tile transparent" onClick={() => setIsCreatingFolder(true)}>
-                      <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                      <Plus size={40} className="profile-action-tile-icon" />
                       <h3 className="profile-action-tile-title">Nowy folder</h3>
                     </div>
                   )}
                   
                   {collections.map(col => (
                     <div key={col.id} className="save-recipe-card profile-folder-tile" onClick={() => setActiveCollectionId(col.id)}>
-                      <Folder size={48} color="#9ca3af" className="profile-folder-icon" />
+                      <Folder size={48} className="profile-folder-icon" />
                       <h3 className="profile-folder-title">{col.name}</h3>
                       <p className="profile-action-tile-subtitle">{col.recipes.length} przepisów</p>
                     </div>
@@ -702,7 +935,7 @@ export const UserProfile: React.FC = () => {
                 <div className="recent-saves-grid favorites-grid-3 collection-recipes-grid">
                   {isOwnProfile && (
                     <div className="save-recipe-card profile-action-tile transparent" onClick={() => setIsAddingRecipes(true)}>
-                      <Plus size={40} color="#10b981" className="profile-action-tile-icon" />
+                      <Plus size={40} className="profile-action-tile-icon" />
                       <h3 className="profile-action-tile-title">Dodaj z polubionych</h3>
                     </div>
                   )}
@@ -769,7 +1002,7 @@ export const UserProfile: React.FC = () => {
                         <div className="history-card-image" onClick={() => navigate(`/recipes/${item.id}`)}>
                           <img src={item.image} alt={item.title} />
                           <span className="history-timestamp-pill">
-                            <History size={12} color="#13ec13" /> {formatCookedTimestamp(item.cookedAt)}
+                            <History size={12} /> {formatCookedTimestamp(item.cookedAt)}
                           </span>
                           <div className="history-badges-row">
                             {item.prep_time ? <span className="history-pill-green">{item.prep_time} min</span> : null}
@@ -820,7 +1053,7 @@ export const UserProfile: React.FC = () => {
                         <div className="history-card-image" onClick={() => navigate(`/recipes/${item.id}`)}>
                           <img src={item.image} alt={item.title} />
                           <span className="history-timestamp-pill">
-                            <History size={12} color="#13ec13" /> {formatCookedTimestamp(item.cookedAt)}
+                            <History size={12} /> {formatCookedTimestamp(item.cookedAt)}
                           </span>
                           <div className="history-badges-row">
                             {item.prep_time ? <span className="history-pill-green">{item.prep_time} min</span> : null}
@@ -1031,7 +1264,7 @@ export const UserProfile: React.FC = () => {
                         <img src={recipe.get_image || recipe.image_url || fallbackImage} alt={recipe.title} />
                         {isSelected && (
                           <div className="modal-selected-badge">
-                            <Check size={16} color="white" />
+                            <Check size={16} />
                           </div>
                         )}
                       </div>

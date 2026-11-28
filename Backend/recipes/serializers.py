@@ -33,7 +33,8 @@ class RecipeSerializer(serializers.ModelSerializer):
             'calories', 'protein', 'carbs', 'fat', 'image', 'image_url',
             'get_image', 'instructions', 'author', 'author_username',
             'author_avatar', 'comments_count', 'average_rating',
-            'created_at', 'ingredients', 'favorites', 'is_favorited'
+            'created_at', 'ingredients', 'favorites', 'is_favorited',
+            'is_hidden'
         ]
         read_only_fields = ['author', 'created_at']
 
@@ -103,7 +104,7 @@ class CreateRecipeSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'description', 'prep_time', 'difficulty',
             'calories', 'protein', 'carbs', 'fat', 'image', 'image_url',
-            'instructions', 'ingredients'
+            'instructions', 'ingredients', 'is_hidden'
         ]
 
     def create(self, validated_data):
@@ -130,12 +131,29 @@ class CreateRecipeSerializer(serializers.ModelSerializer):
 
 
 class CommentSerializer(serializers.ModelSerializer):
+    author_id = serializers.IntegerField(source='author.id', read_only=True)
     author_username = serializers.ReadOnlyField(source='author.username')
+    recipe_title = serializers.ReadOnlyField(source='recipe.title')
+    likes_count = serializers.SerializerMethodField()
+    is_liked = serializers.SerializerMethodField()
 
     class Meta:
         model = Comment
-        fields = ['id', 'recipe', 'author', 'author_username', 'content', 'rating', 'created_at']
+        fields = [
+            'id', 'recipe', 'recipe_title', 'author', 'author_id',
+            'author_username', 'content', 'rating',
+            'likes_count', 'is_liked', 'created_at'
+        ]
         read_only_fields = ['author', 'created_at']
+
+    def get_likes_count(self, obj):
+        return obj.likes.count()
+
+    def get_is_liked(self, obj):
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            return obj.likes.filter(id=request.user.id).exists()
+        return False
 
 
 class InquirySerializer(serializers.ModelSerializer):

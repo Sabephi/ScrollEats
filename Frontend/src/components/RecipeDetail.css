@@ -18,6 +18,18 @@
   color: rgb(250 204 21);
 }
 
+.icon-emerald {
+  color: #10b981;
+}
+
+.icon-red {
+  color: #ef4444;
+}
+
+.icon-amber {
+  color: #f59e0b;
+}
+
 .recipe-page {
   background-color: #080c0b;
   color: #e5e7eb;
@@ -55,6 +67,17 @@
   font-size: 0.8rem;
 }
 
+.hidden-recipe-badge {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  padding: 0.25rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-right: 0.75rem;
+}
+
 .rating-banner-container {
   display: flex;
   align-items: center;
@@ -79,6 +102,7 @@
   border-radius: 50%;
   background-color: transparent;
   border: 1px solid #10b981;
+  color: #10b981;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -115,6 +139,13 @@
 .rating-star-icon {
   transition: all 0.2s ease;
   transform: scale(1);
+  color: #6b7280;
+  fill: none;
+}
+
+.rating-star-icon.filled {
+  color: #eab308;
+  fill: #eab308;
 }
 
 .rating-star-icon.interactive {
@@ -229,6 +260,10 @@
   flex-wrap: wrap;
 }
 
+.admin-actions-row {
+  margin-top: 10px;
+}
+
 .btn-primary-green {
   color: #000000;
   font-weight: 700;
@@ -261,6 +296,11 @@
 }
 
 .btn-icon.is-liked {
+  color: #ef4444;
+}
+
+.btn-icon.is-liked svg {
+  fill: #ef4444;
   color: #ef4444;
 }
 
@@ -399,27 +439,63 @@
 }
 
 .bar-track {
+  width: 30px;
   height: 60px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
+  position: relative;
 }
 
-.dot {
-  width: 30px;
+.macro-bar-progress {
+  width: 60px;
+  height: 30px;
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+  border: none;
   border-radius: 6px;
-  transition: height 0.4s ease-in-out;
-  min-height: 4px;
+  overflow: hidden;
+  background-color: transparent;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
-.dot.orange {
+.macro-bar-progress::-webkit-progress-bar {
+  background-color: transparent;
+  border-radius: 6px;
+}
+
+.macro-bar-progress::-webkit-progress-value {
+  border-radius: 6px;
+  transition: width 0.4s ease-in-out;
+}
+
+.macro-bar-progress::-moz-progress-bar {
+  border-radius: 6px;
+  transition: width 0.4s ease-in-out;
+}
+
+.macro-bar-progress.orange::-webkit-progress-value {
   background-color: #f97316;
 }
 
-.dot.blue {
+.macro-bar-progress.orange::-moz-progress-bar {
+  background-color: #f97316;
+}
+
+.macro-bar-progress.blue::-webkit-progress-value {
   background-color: #3b82f6;
 }
 
-.dot.yellow {
+.macro-bar-progress.blue::-moz-progress-bar {
+  background-color: #3b82f6;
+}
+
+.macro-bar-progress.yellow::-webkit-progress-value {
+  background-color: #eab308;
+}
+
+.macro-bar-progress.yellow::-moz-progress-bar {
   background-color: #eab308;
 }
 
@@ -844,6 +920,11 @@
 }
 
 .btn-comment-action.liked {
+  color: #ef4444;
+}
+
+.btn-comment-action.liked svg {
+  fill: #ef4444;
   color: #ef4444;
 }
 

@@ -1,6 +1,8 @@
 from django.db import models
 from django.conf import settings
 from django.contrib.auth import get_user_model
+
+
 class Recipe(models.Model):
     DIFFICULTY_CHOICES = (
         ('beginner', 'Beginner'),
@@ -21,6 +23,7 @@ class Recipe(models.Model):
     protein = models.PositiveIntegerField(default=0)
     carbs = models.PositiveIntegerField(default=0)
     fat = models.PositiveIntegerField(default=0)
+    is_hidden = models.BooleanField(default=False)
 
     favorites = models.ManyToManyField(
         settings.AUTH_USER_MODEL, 
@@ -32,7 +35,8 @@ class Recipe(models.Model):
 
     def __str__(self):
         return self.title
-    
+
+
 class Ingredient(models.Model):
     name = models.CharField(max_length=100, unique=True)
 
@@ -50,8 +54,9 @@ class RecipeIngredient(models.Model):
 class Comment(models.Model):
     recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name='comments')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    content = models.TextField()
+    content = models.TextField(blank=True, default='')
     rating = models.PositiveIntegerField(default=5)
+    likes = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='liked_comments', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -75,6 +80,7 @@ class Inquiry(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='NEW')
     resolution_notes = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
 
 class Collection(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='collections')

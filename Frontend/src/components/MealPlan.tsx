@@ -216,8 +216,6 @@ export const MealPlan: React.FC = () => {
     return acc;
   }, { calories: 0, protein: 0, carbs: 0, fats: 0 });
 
-  const getPct = (current: number, goal: number) => Math.min(100, Math.round((current / (goal || 1)) * 100));
-
   const handleSaveGoals = (e: React.FormEvent) => {
     e.preventDefault();
     setGoals(editGoalForm);
@@ -307,7 +305,7 @@ export const MealPlan: React.FC = () => {
                 onClick={handleCopyWeek}
                 title="Skopiuj posiłki z całego tego tygodnia"
               >
-                {isCopiedFeedback ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                {isCopiedFeedback ? <Check size={14} className="icon-copied" /> : <Copy size={14} />}
                 {isCopiedFeedback ? 'Skopiowano!' : 'Kopiuj tydzień'}
               </button>
 
@@ -330,28 +328,44 @@ export const MealPlan: React.FC = () => {
                 <span className="label">Calories</span>
                 <span className="values">{dayMacros.calories}<span>/{goals.calories}</span></span>
               </div>
-              <div className="bar-bg"><div className="bar-fill fill-cals" style={{ width: `${getPct(dayMacros.calories, goals.calories)}%` }}></div></div>
+              <progress
+                className="goal-progress fill-cals"
+                value={Math.min(dayMacros.calories, goals.calories || 1)}
+                max={goals.calories || 1}
+              />
             </div>
             <div className="goal-track">
               <div className="goal-header">
                 <span className="label">Protein</span>
                 <span className="values">{dayMacros.protein}g<span>/{goals.protein}g</span></span>
               </div>
-              <div className="bar-bg"><div className="bar-fill fill-prot" style={{ width: `${getPct(dayMacros.protein, goals.protein)}%` }}></div></div>
+              <progress
+                className="goal-progress fill-prot"
+                value={Math.min(dayMacros.protein, goals.protein || 1)}
+                max={goals.protein || 1}
+              />
             </div>
             <div className="goal-track">
               <div className="goal-header">
                 <span className="label">Carbs</span>
                 <span className="values">{dayMacros.carbs}g<span>/{goals.carbs}g</span></span>
               </div>
-              <div className="bar-bg"><div className="bar-fill fill-carbs" style={{ width: `${getPct(dayMacros.carbs, goals.carbs)}%` }}></div></div>
+              <progress
+                className="goal-progress fill-carbs"
+                value={Math.min(dayMacros.carbs, goals.carbs || 1)}
+                max={goals.carbs || 1}
+              />
             </div>
             <div className="goal-track">
               <div className="goal-header">
                 <span className="label">Fats</span>
                 <span className="values">{dayMacros.fats}g<span>/{goals.fats}g</span></span>
               </div>
-              <div className="bar-bg"><div className="bar-fill fill-fats" style={{ width: `${getPct(dayMacros.fats, goals.fats)}%` }}></div></div>
+              <progress
+                className="goal-progress fill-fats"
+                value={Math.min(dayMacros.fats, goals.fats || 1)}
+                max={goals.fats || 1}
+              />
             </div>
           </div>
         </header>

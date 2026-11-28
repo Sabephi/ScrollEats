@@ -8,6 +8,7 @@ import { MealPlan } from './components/MealPlan';
 import AddRecipe from './components/AddRecipe';
 import UserProfile from './components/UserProfile';
 import Auth from './components/Auth';
+import AdminPanel from './components/AdminPanel';
 import { FiltersSidebar } from './components/FiltersSidebar';
 import './App.css';
 import './components/FiltersSidebar.css';
@@ -243,6 +244,7 @@ export function App() {
         <Route path="/profile/:username" element={<UserProfile />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/meal-plan" element={<MealPlan />} />
+        <Route path="/admin" element={<AdminPanel />} />
       </Routes>
     </BrowserRouter>
   );
