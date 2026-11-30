@@ -8,9 +8,10 @@ export interface CookingStep {
 }
 
 export interface CookingIngredient {
-  id: number | string;
+  id?: string | number;
   name: string;
-  amount: string;
+  amount: string | number;
+  unit?: string;
 }
 
 interface CookingModeModalProps {
@@ -40,12 +41,12 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
 }) => {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number | string>>(new Set());
-  
+
   const [timeLeft, setTimeLeft] = useState(300);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-  
+
   const [isEditingTime, setIsEditingTime] = useState(false);
-  const [editTimeValue, setEditTimeValue] = useState("");
+  const [editTimeValue, setEditTimeValue] = useState('');
 
   const hasCountedRef = useRef(false);
 
@@ -88,7 +89,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   }, [isOpen, currentStepIndex, steps.length, recipeId, recipeTitle, recipeImage, prepTime, calories, category]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (isTimerRunning && timeLeft > 0) {
       interval = setInterval(() => {
         setTimeLeft((prev) => prev - 1);
@@ -97,7 +98,9 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
       setIsTimerRunning(false);
       setTimeLeft(0);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isTimerRunning, timeLeft]);
 
   if (!isOpen || steps.length === 0) return null;
@@ -117,11 +120,11 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   };
 
   const handleNext = () => {
-    if (!isLastStep) setCurrentStepIndex(prev => prev + 1);
+    if (!isLastStep) setCurrentStepIndex((prev) => prev + 1);
   };
 
   const handlePrev = () => {
-    if (!isFirstStep) setCurrentStepIndex(prev => prev - 1);
+    if (!isFirstStep) setCurrentStepIndex((prev) => prev - 1);
   };
 
   const resetTimer = () => {
@@ -138,7 +141,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   const handleTimeSubmit = () => {
     let newSeconds = 0;
     const value = editTimeValue.trim();
-    
+
     if (value.includes(':')) {
       const [m, s] = value.split(':');
       newSeconds = (parseInt(m) || 0) * 60 + (parseInt(s) || 0);
@@ -163,8 +166,8 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
               const isActive = idx === currentStepIndex;
               const isCompleted = idx < currentStepIndex;
               return (
-                <span 
-                  key={idx} 
+                <span
+                  key={idx}
                   className={`step-label ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''}`}
                 >
                   {`${(idx + 1).toString().padStart(2, '0')} ${step.title.substring(0, 20)}`}
@@ -174,8 +177,8 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           </div>
           <div className="cooking-progress-bar">
             {steps.map((_, idx) => (
-              <div 
-                key={idx} 
+              <div
+                key={idx}
                 className={`progress-segment ${idx === currentStepIndex ? 'active' : ''} ${idx < currentStepIndex ? 'completed' : ''}`}
               />
             ))}
@@ -193,12 +196,13 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
               <h3>Potrzebne składniki</h3>
               <span className="ingredients-count">{ingredients.length} items</span>
             </div>
-            
+
             <div className="ingredients-list">
-              {ingredients.map((ing) => {
-                const isChecked = checkedIngredients.has(ing.id);
+              {ingredients.map((ing, idx) => {
+                const itemId = ing.id ?? idx;
+                const isChecked = checkedIngredients.has(itemId);
                 return (
-                  <div key={ing.id} className="ingredient-item" onClick={() => toggleIngredient(ing.id)}>
+                  <div key={itemId} className="ingredient-item" onClick={() => toggleIngredient(itemId)}>
                     <div className={`ingredient-checkbox ${isChecked ? 'checked' : ''}`}>
                       {isChecked && <Check size={12} color="white" />}
                     </div>
@@ -222,7 +226,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
             <div className="timer-display">
               <Clock size={16} /> TIMER
               {isEditingTime ? (
-                <input 
+                <input
                   type="text"
                   autoFocus
                   className="timer-input"
@@ -235,7 +239,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                   placeholder="00:00"
                 />
               ) : (
-                <span 
+                <span
                   className="timer-clickable-text"
                   onClick={() => {
                     if (!isTimerRunning) {
@@ -243,17 +247,17 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                       setIsEditingTime(true);
                     }
                   }}
-                  title={!isTimerRunning ? "Kliknij, aby wpisać własny czas" : ""}
+                  title={!isTimerRunning ? 'Kliknij, aby wpisać własny czas' : ''}
                 >
                   {formatTime(timeLeft)}
                 </span>
               )}
             </div>
-            <button 
-              className="btn-timer-action" 
+            <button
+              className="btn-timer-action"
               onClick={() => setIsTimerRunning(!isTimerRunning)}
             >
-              {isTimerRunning ? <Pause size={14} /> : <Play size={14} fill="#000" />} 
+              {isTimerRunning ? <Pause size={14} /> : <Play size={14} fill="#000" />}
               {isTimerRunning ? 'Pause' : 'Start'}
             </button>
             <button className="btn-timer-reset" onClick={resetTimer} title="Wyzeruj stoper">
@@ -261,11 +265,11 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
             </button>
           </div>
 
-          <button 
-            className="btn-nav btn-next" 
+          <button
+            className="btn-nav btn-next"
             onClick={isLastStep ? onClose : handleNext}
           >
-            {isLastStep ? 'Zakończ gotowanie' : `Następny krok`}
+            {isLastStep ? 'Zakończ gotowanie' : 'Następny krok'}
             {!isLastStep && <ArrowRight size={18} />}
           </button>
         </div>

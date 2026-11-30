@@ -4,6 +4,13 @@ import { Plus, X, Camera, Image as ImageIcon, Clock } from 'lucide-react';
 import { createRecipe } from '../api';
 import './AddRecipe.css';
 
+interface InstructionItem {
+  text: string;
+  image: string;
+  file?: File;
+  preview?: string;
+}
+
 export const AddRecipe: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -31,7 +38,7 @@ export const AddRecipe: React.FC = () => {
     { ingredient_name: '', amount: '', unit: '' },
   ]);
 
-  const [instructions, setInstructions] = useState<{ text: string; image: string; file?: File; preview?: string }>([
+  const [instructions, setInstructions] = useState<InstructionItem[]>([
     { text: '', image: '' },
   ]);
 
@@ -113,7 +120,11 @@ export const AddRecipe: React.FC = () => {
     setInstructions(instructions.filter((_, i) => i !== index));
   };
 
-  const toggleSelection = (item: string, state: string[], setState: React.Dispatch<React.SetStateAction<string[]>>) => {
+  const toggleSelection = (
+    item: string,
+    _state: string[],
+    setState: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
     setState((prev) => (prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]));
   };
 
@@ -294,7 +305,7 @@ export const AddRecipe: React.FC = () => {
           </div>
 
           <div className="steps-container">
-            {instructions.map((step, idx) => (
+            {instructions.map((step: InstructionItem, idx: number) => (
               <div key={idx} className="card step-input-card">
                 <div className="step-card-header">
                   <div className="step-number-circle">{idx + 1}</div>

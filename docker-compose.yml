@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: scrolleats_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scrolleats
+      POSTGRES_USER: scrolleats_user
+      POSTGRES_PASSWORD: scrolleats_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scrolleats_user -d scrolleats"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./Backend
+    container_name: scrolleats_backend
+    restart: unless-stopped
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: "zmien-na-losowy-klucz-produkcyjny"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
+      POSTGRES_DB: scrolleats
+      POSTGRES_USER: scrolleats_user
+      POSTGRES_PASSWORD: scrolleats_password
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        VITE_API_URL: /api/
+    container_name: scrolleats_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  postgres_data:
+  media_data:

@@ -1,3 +1,9 @@
 Django>=5.0
 djangorestframework
+djangorestframework-simplejwt
+django-filter
 django-cors-headers
+Pillow
+gunicorn
+psycopg2-binary
+requests
