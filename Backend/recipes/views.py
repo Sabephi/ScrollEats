@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Q, Count, Avg
 from rest_framework import viewsets, permissions, filters, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
@@ -51,7 +51,16 @@ class RecipeViewSet(viewsets.ModelViewSet):
     search_fields = ['title', 'description']
 
     def get_queryset(self):
-        qs = Recipe.objects.all().order_by('-created_at')
+        qs = (
+            Recipe.objects
+            .select_related('author')
+            .prefetch_related('recipeingredient_set__ingredient', 'favorites')
+            .annotate(
+                annotated_comments_count=Count('comments', distinct=True),
+                annotated_average_rating=Avg('comments__rating', filter=Q(comments__rating__gt=0)),
+            )
+            .order_by('-created_at')
+        )
         user = self.request.user
         if is_admin_or_mod(user):
             return qs

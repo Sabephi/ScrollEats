@@ -33,6 +33,12 @@ class Recipe(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+            indexes = [
+                models.Index(fields=['is_hidden', '-created_at']),
+                models.Index(fields=['difficulty', 'is_hidden']),
+            ]
+
     def __str__(self):
         return self.title
 

@@ -77,16 +77,21 @@ class RecipeSerializer(serializers.ModelSerializer):
         return None
 
     def get_comments_count(self, obj):
+        if hasattr(obj, 'annotated_comments_count'):
+            return obj.annotated_comments_count
         return Comment.objects.filter(recipe=obj).count()
 
     def get_average_rating(self, obj):
-        avg = Comment.objects.filter(recipe=obj, rating__gt=0).aggregate(Avg('rating'))['rating__avg']
+        if hasattr(obj, 'annotated_average_rating'):
+            avg = obj.annotated_average_rating
+        else:
+            avg = Comment.objects.filter(recipe=obj, rating__gt=0).aggregate(Avg('rating'))['rating__avg']
         return round(avg, 1) if avg is not None else None
 
     def get_is_favorited(self, obj):
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
-            return obj.favorites.filter(id=request.user.id).exists()
+            return any(u.id == request.user.id for u in obj.favorites.all())
         return False
 
 
